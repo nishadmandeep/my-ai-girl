@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mandeep AI Assistant</title>
+    <style>
+        body { 
+            margin: 0; 
+            background: #0a0a0a; 
+            color: #ffffff; 
+            font-family: 'Segoe UI', Roboto, sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            height: 100vh; 
+            overflow: hidden; 
+        }
+
+        .container { text-align: center; width: 90%; max-width: 400px; }
+
+        /* AI Avatar Styling */
+        .avatar-container {
+            position: relative;
+            width: 250px;
+            height: 250px;
+            margin: 0 auto 30px;
+        }
+
+        #ai-avatar { 
+            width: 100%; 
+            height: 100%; 
+            border-radius: 50%; 
+            border: 3px solid #00f2ff; 
+            box-shadow: 0 0 30px rgba(0, 242, 255, 0.4); 
+            object-fit: cover; 
+            transition: transform 0.2s;
+        }
+
+        /* Status & Text */
+        #status { font-size: 1.1rem; color: #00f2ff; margin-bottom: 20px; height: 1.5em; font-weight: 300; }
+        #user-text { font-size: 0.9rem; color: #888; margin-bottom: 10px; min-height: 1em; }
+
+        /* Microphone Button */
+        .btn-mic { 
+            width: 70px; 
+            height: 70px; 
+            border-radius: 50%; 
+            border: none; 
+            background: linear-gradient(135deg, #00f2ff, #0072ff); 
+            cursor: pointer; 
+            color: white;
+            font-size: 24px;
+            box-shadow: 0 5px 15px rgba(0, 242, 255, 0.3);
+            outline: none;
+        }
+
+        .pulse { animation: pulse-red 1.2s infinite; background: #ff4b2b !important; }
+
+        @keyframes pulse-red {
+            0% { transform: scale(1); box-shadow: 0 0 0 0px rgba(255, 75, 43, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(255, 75, 43, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0px rgba(255, 75, 43, 0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="avatar-container">
+        <img id="ai-avatar" src="https://i.postimg.cc/85z9p8v6/ai-girl.jpg" alt="AI Assistant">
+    </div>
+    
+    <div id="user-text">Sawal yahan dikhega...</div>
+    <div id="status">Mujhse baat karne ke liye mic dabayein</div>
+    
+    <button class="btn-mic" id="micBtn" onclick="startInteraction()">🎤</button>
+</div>
+
+<script>
+    // ******* CONFIGURATION *******
+    const GEMINI_API_KEY = "AIzaSyDd-x1ojserp2VLTlcJaFmLCuLmeBf7BlY"; 
+    // *****************************
+
+    const statusDiv = document.getElementById('status');
+    const userTextDiv = document.getElementById('user-text');
+    const micBtn = document.getElementById('micBtn');
+    const avatar = document.getElementById('ai-avatar');
+
+    const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = 'hi-IN'; // Hindi/Hinglish support
+
+    async function startInteraction() {
+        try {
+            recognition.start();
+            statusDiv.innerText = "Sunaayi de raha hai...";
+            micBtn.classList.add('pulse');
+        } catch (e) {
+            console.log("Recognition already started");
+        }
+    }
+
+    recognition.onresult = async (event) => {
+        const transcript = event.results[0][0].transcript;
+        userTextDiv.innerText = "Aapne kaha: " + transcript;
+        statusDiv.innerText = "Soch rahi hoon...";
+        micBtn.classList.remove('pulse');
+
+        await getGeminiResponse(transcript);
+    };
+
+    async function getGeminiResponse(text) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+        
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ 
+                        parts: [{ text: `User ka naam Mandeep hai. Aap ek 3D AI girl assistant ho jiski personality friendly aur smart hai. Short answer do Hinglish mein. User ne kaha: ${text}` }] 
+                    }]
+                })
+            });
+
+            const data = await response.json();
+            const aiResponse = data.candidates[0].content.parts[0].text;
+            speak(aiResponse);
+        } catch (error) {
+            statusDiv.innerText = "Error: API Key check karein!";
+            console.error(error);
+        }
+    }
+
+    function speak(text) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'hi-IN';
+        
+        // Lip sync simulation
+        const interval = setInterval(() => {
+            avatar.style.transform = `scale(${1 + Math.random() * 0.04})`;
+        }, 100);
+
+        utterance.onstart = () => { statusDiv.innerText = "Bol rahi hoon..."; };
+        
+        utterance.onend = () => {
+            clearInterval(interval);
+            avatar.style.transform = "scale(1)";
+            statusDiv.innerText = "Tap to speak again";
+        };
+
+        window.speechSynthesis.speak(utterance);
+    }
+
+    recognition.onerror = () => {
+        micBtn.classList.remove('pulse');
+        statusDiv.innerText = "Kuch galat hua, phir koshish karein";
+    };
+</script>
+
+</body>
+</html>
